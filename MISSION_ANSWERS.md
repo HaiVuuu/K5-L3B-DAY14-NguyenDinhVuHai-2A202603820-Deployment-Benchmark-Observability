@@ -71,15 +71,21 @@ Client ──(port 80)──▶ Nginx (reverse proxy / load balancer)
 ## Part 3: Cloud Deployment
 
 ### Exercise 3.1 / 3.2: Deploy agent Part 6 (`06-lab-complete/`)
-- **Nền tảng chính đã chọn:** [Railway / Render]
-- **Public URL:** `https://...`
+- **Nền tảng chính đã chọn:** Render
+- **Public URL:** `https://k5-l3b-day14-nguyendinhvuhai-2a202603820.onrender.com`
 - **Screenshots:** xem trong `screenshots/` (`dashboard.png`, `running.png`, `test.png`) và [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ### So sánh `railway.toml` với `render.yaml`
-[Khác nhau ở những điểm nào, vì sao? (3 điểm)]
+1. **Định dạng & phạm vi khai báo:** `railway.toml` dùng định dạng **TOML** chỉ cấu hình cho 1 service (build bằng `DOCKERFILE`, `healthcheckPath = "/health"`, `restartPolicyType`), còn biến môi trường và Redis thường tạo/gắn trên Dashboard hoặc CLI. `render.yaml` dùng định dạng **YAML** (Blueprint) cho phép khai báo trọn vẹn nhiều service cùng lúc (web service, Redis, env vars).
+2. **Quản lý secret & biến môi trường:** `railway.toml` không khai báo `envVars` trực tiếp trong file; `render.yaml` hỗ trợ khai báo `envVars` ngay trong Blueprint với cơ chế an toàn như `generateValue: true` (tự sinh key) hoặc `sync: false` (nhập tay trên dashboard khi deploy, không lộ secret vào Git).
+3. **Mục đích sử dụng:** `railway.toml` gọn nhẹ cho single-service deploy nhanh; `render.yaml` phù hợp Infrastructure-as-Code (IaC) để tái tạo toàn bộ hạ tầng từ Git.
 
 ### Exercise 3.3: Cloud Run CI/CD (`03-cloud-deployment/production-cloud-run/`)
-[Đọc `cloudbuild.yaml` và `service.yaml`, viết 3–5 dòng mô tả pipeline CI/CD đi qua những bước nào]
+Pipeline trong `cloudbuild.yaml` tự động chạy 4 bước tuần tự khi push code:
+1. **`test`:** Dùng `python:3.11-slim` cài dependencies và chạy `pytest tests/` (fail sẽ dừng pipeline).
+2. **`build`:** Build Docker image gắn tag `$COMMIT_SHA` và `latest` (tận dụng `--cache-from`).
+3. **`push`:** Đẩy image lên Google Container Registry (`gcr.io/$PROJECT_ID/ai-agent`).
+4. **`deploy`:** Dùng `gcloud run deploy` triển khai lên Cloud Run (`asia-southeast1`), cấu hình `min-instances=1`, `max-instances=10`, `512Mi` RAM, inject secret từ Secret Manager. File `service.yaml` định nghĩa cấu hình tương đương theo chuẩn Knative (concurrency 80, `livenessProbe` `/health`, `startupProbe` `/ready`).
 
 ---
 
@@ -188,3 +194,5 @@ Result: 11/12 tiêu chí đạt · 42/42 checks passed
 |-----------------|--------------|-------------|---------------------------|
 | CP1 (Part 1) | Hỏi cách chạy `curl` trên PowerShell và phân tích khác biệt `develop` vs `production` | Dùng `curl.exe` với query param `?question=Hello` cho bản `develop`, đối chiếu 5+ anti-pattern và bảng so sánh | Tự chạy `develop/app.py` và `production/app.py` trên máy, xác nhận `/ask` bản `develop` và `/health` bản `production` trả về 200 OK |
 | CP2–CP3 (Part 2, 4) | Hỏi lệnh Docker/PowerShell cho Part 2 và test auth/rate-limit Part 4 | Hướng dẫn build từ gốc repo, dùng `curl.exe -i` lấy `401`/`200`/`429` | Tự build 2 image, đo size (`1.67GB` vs `240MB`), chạy Compose Nginx và vòng lặp 12 request thấy `429` |
+| CP4–CP5 (Part 5, 6) | Hỏi ý nghĩa stateless scaling và hỗ trợ hoàn thiện các file `TODO` trong `06-lab-complete/` | Gợi ý code chuẩn 12 tiêu chí (`config`, `auth`, `rate_limiter`, `cost_guard`, `redis_client`, `main`, `Dockerfile`, `docker-compose.yml`, `railway.toml`/`render.yaml`) | Tự chạy `test_stateless.py` (3 instances) và `python check_production_ready.py` đạt 42/42 checks passed (image 238MB, Docker stop 0.7s) |
+| CP6–CP8 (Part 3, 7) | Hỏi so sánh Railway/Render, sửa lỗi `cp1252` trên Windows, sửa lỗi `Dockerfile` thiếu `PYTHONUSERBASE` ở Part 7 production | Dùng `$env:PYTHONUTF8="1"`, thêm `ENV PYTHONUSERBASE=/home/agent/.local`, bổ sung 2 mục `KNOWLEDGE_BASE` (`hpa`, `jwt`) | Tự deploy Render (test `200/200/401/200`), tự chạy toàn bộ load test/eval/Locust (`scale_1`, `scale_3`), chụp đủ 7 ảnh và đối chiếu `trace_id` trong log |
